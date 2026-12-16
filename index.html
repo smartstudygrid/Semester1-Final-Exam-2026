@@ -64,6 +64,11 @@ td.e{background:var(--gold);color:#10234a;font-weight:800}
 td.n{color:var(--muted)}
 #tabs{margin-bottom:12px}
 footer{background:#0d2a5c;color:#fff;text-align:center;padding:20px}
+#top{position:fixed;right:16px;bottom:calc(16px + env(safe-area-inset-bottom,0px));width:50px;height:50px;padding:0;border-radius:50%;background:var(--gold);border-color:var(--gold);color:#10234a;font-size:1.4rem;box-shadow:0 6px 18px #0006;z-index:9}
+#top[hidden]{display:none}
+footer{padding-bottom:80px}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+@media print{#top{display:none}}
 </style>
 </head>
 <body>
@@ -131,6 +136,7 @@ footer{background:#0d2a5c;color:#fff;text-align:center;padding:20px}
 </div>
 </main>
 <footer>Al-Rowad International School, English Language Department</footer>
+<button type="button" id="top" aria-label="Back to top" title="Back to top" hidden>↑</button>
 <script>
 const U="Unseen comprehension passage";
 const IG=["Ex. 1: Reading comprehension","Ex. 2: Multiple matching","Ex. 3: Note taking","Ex. 4: Multiple choice"];
@@ -194,6 +200,10 @@ document.querySelectorAll(".left").forEach(e=>{
  const day=x=>Math.floor((x+108e5)/864e5),end=Date.parse(e.dataset.d),d=day(end)-day(Date.now());
  e.textContent=Date.now()>end?"passed":d===0?"today":d===1?"tomorrow":d+" days left";
 });
+const up=document.getElementById("top");
+up.onclick=()=>scrollTo({top:0});
+const toggle=()=>up.hidden=scrollY<400;
+addEventListener("scroll",toggle,{passive:true});toggle();
 </script>
 </body>
 </html>
