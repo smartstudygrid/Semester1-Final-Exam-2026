@@ -63,6 +63,21 @@ tbody tr:last-child>*{border-bottom:0}
 td.e{background:var(--gold);color:#10234a;font-weight:800}
 td.n{color:var(--muted)}
 #tabs{margin-bottom:12px}
+.sched-notes{margin-top:14px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.sched-notes .box{border-top:5px solid var(--sky)}
+.sched-notes .box.full{grid-column:1/-1}
+.sched-notes h4{margin:0 0 6px;font-size:1rem;font-weight:800}
+.sched-notes p{margin:4px 0}
+.sched-notes .muted{color:var(--muted);font-size:.92rem}
+.sched-notes ul{margin:4px 0 0}
+a.pdf{display:inline-flex;align-items:center;gap:6px;margin-top:8px;color:var(--blue);font-weight:800;text-decoration:none;font-size:.92rem}
+a.pdf:hover{text-decoration:underline}
+td .ex{display:block}
+td .ex+.ex{margin-top:4px;padding-top:4px;border-top:1px dashed var(--line)}
+td.e .ex+.ex{border-top-color:#10234a44}
+.ex small{display:block;font-size:.78rem;font-weight:600;opacity:.78;margin-top:1px}
+.wk{display:block;font-size:.72rem;font-weight:700;color:var(--muted);margin-top:2px}
+@media(max-width:640px){.sched-notes{grid-template-columns:1fr}}
 footer{background:#0d2a5c;color:#fff;text-align:center;padding:20px}
 #top{position:fixed;right:16px;bottom:calc(16px + env(safe-area-inset-bottom,0px));width:50px;height:50px;padding:0;border-radius:50%;background:var(--gold);border-color:var(--gold);color:#10234a;font-size:1.4rem;box-shadow:0 6px 18px #0006;z-index:9}
 #top[hidden]{display:none}
@@ -96,11 +111,13 @@ footer{padding-bottom:80px}
 <div><b>Tue 29 Dec</b><span>Grades 9–10 IGCSE, 11AS and 12A2</span></div>
 <div><b>Wed 30 Dec</b><span>Grades 10, 11 and 12 SAT</span></div>
 <div><b>Thu 31 Dec</b><span>Grades 3–8</span></div>
-<div><b>Tue 5 Jan</b><span>Grade 9 SAT: English</span></div>
+<div><b>Tue 5 Jan</b><span>Grade 9 SAT: English Lang. &amp; Lit.</span></div>
 </div>
 <h3>All subjects</h3>
-<div class="grades" id="tabs"></div>
+<p class="sub">Choose a grade or section for its full exam schedule, timings and official notes.</p>
+<div class="grades" id="tabs" role="group" aria-label="Exam schedule by grade"></div>
 <div class="sw" id="table"></div>
+<div class="sched-notes" id="schedNotes" aria-live="polite"></div>
 
 <h2 id="grade">Material Covered: find your grade</h2>
 <div class="grades" id="grades"></div>
@@ -160,20 +177,166 @@ const G=[
 ];
 const M={j:[["Reading / Literature",9],["Grammar",8],["Spelling",7],["Unseen passage (MCQ, true/false, fill in the blanks)",6]],
 s:[["Literature (includes a 3-mark critical thinking question)",10],["Grammar",9],["Vocabulary",8],["Unseen passage (MCQs plus one written answer)",3]]};
-// Schedule: [tab, columns, rows of [date, one subject per column]]
-const S=[
-["Grades 3–6",["Grades 3–6"],[["Tue 29 Dec","Math"],["Wed 30 Dec","Arabic"],["Thu 31 Dec","English"],["Sun 3 Jan","Science"]]],
-["Grades 7–9 SAT",["Grade 7","Grade 8","Grade 9 SAT"],[["Tue 29 Dec","Math","Math","Math"],["Wed 30 Dec","Arabic","Arabic","Biology"],["Thu 31 Dec","English","English","Arabic"],["Sun 3 Jan","Science","Science","Physics"],["Mon 4 Jan","","","Chemistry"],["Tue 5 Jan","","","English"]]],
-["Grades 10–12 SAT",["Grade 10","Grade 11","Grade 12"],[["Mon 28 Dec","","AP Psychology",""],["Tue 29 Dec","Chemistry","Chemistry","Chemistry"],["Wed 30 Dec","English","English","English"],["Thu 31 Dec","Biology","Biology / AP Biology","Biology"],["Sun 3 Jan","Math","Math","Math / AP Calculus"],["Mon 4 Jan","Arabic","Arabic","Arabic"],["Tue 5 Jan","Physics","Physics","Physics"]]],
-["IGCSE, AS and A2",["9IG and 10IG","11AS and 12A2 Arts","11AS and 12A2 Science"],[["Sun 27 Dec","Computer Science / ICT","",""],["Mon 28 Dec","Biology","Accounting","Biology / Computer Science"],["Tue 29 Dec","English","English","English"],["Wed 30 Dec","Arabic / Accounting","Economics / Psychology","Chemistry"],["Thu 31 Dec","Chemistry","Mathematics","Mathematics"],["Sun 3 Jan","Mathematics","Business","Physics"],["Mon 4 Jan","Physics","Arabic","Arabic"],["Tue 5 Jan","Business","",""]]]
+// Official exam schedule — Semester One PDFs
+const H2="2 hours",T="7:30–9:30 a.m.";
+const E=(s,d=H2)=>[[s,d]];
+const STUDY="The material covered in each exam has been published on MyAIS.";
+const RM=["All exams start promptly at 7:30 a.m., and no extra time will be given for late arrival. Students who arrive more than 20 minutes after the start time will not be allowed to enter the exam room.","Students should bring their own stationery and use a blue pen only for writing their answers.","No electronic devices are permitted inside the exam room.","Students who miss an exam must provide a valid excuse, such as a sick leave note issued through Sehhaty. Absence from the final exams without a valid reason will result in ineligibility for a make-up exam."];
+const QZ=["English Writing — Monday, 21 December, 3rd period","Arabic Writing — Tuesday, 22 December, 3rd period","Quran final exams — from the end of Week 17 to the end of Week 18"];
+const IGQ=["Arabic MoE Final — Sunday, 20 December, 3rd period","English Writing — Monday, 21 December, 3rd period","Arabic Writing — Tuesday, 22 December, 3rd period"];
+// Single-grade rows: [date, day, subject, time, week]
+const IG_ROWS=[
+ ["Sun 27 Dec","Sunday","Computer Science / ICT",T,"19"],
+ ["Mon 28 Dec","Monday","Biology",T,"19"],
+ ["Tue 29 Dec","Tuesday","English",T,"19"],
+ ["Wed 30 Dec","Wednesday","Arabic / Accounting",T,"19"],
+ ["Thu 31 Dec","Thursday","Chemistry",T,"19"],
+ ["Sun 3 Jan","Sunday","Mathematics",T,"20"],
+ ["Mon 4 Jan","Monday","Physics",T,"20"],
+ ["Tue 5 Jan","Tuesday","Business",T,"20"]
 ];
-const tabs=document.getElementById("tabs");
-function sched(i){
- const [,cols,rows]=S[i];
- [...tabs.children].forEach((b,j)=>b.setAttribute("aria-pressed",i===j));
- document.getElementById("table").innerHTML=`<table${cols.length===1?' style="min-width:0"':""}><thead><tr><th>Date</th>${cols.map(c=>`<th>${c}</th>`).join("")}</tr></thead><tbody>${rows.map(([d,...x])=>`<tr><th>${d}</th>${x.map(v=>v?`<td${v.startsWith("English")?' class="e"':""}>${v}</td>`:'<td class="n">–</td>').join("")}</tr>`).join("")}</tbody></table>`;
+const ARTS_ROWS=[
+ ["Mon 28 Dec","Monday","Accounting",T,"19"],
+ ["Tue 29 Dec","Tuesday","English",T,"19"],
+ ["Wed 30 Dec","Wednesday","Economics / Psychology",T,"19"],
+ ["Thu 31 Dec","Thursday","Mathematics",T,"19"],
+ ["Sun 3 Jan","Sunday","Business",T,"20"],
+ ["Mon 4 Jan","Monday","Arabic",T,"20"]
+];
+const SCI_ROWS=[
+ ["Mon 28 Dec","Monday","Biology / Computer Science",T,"19"],
+ ["Tue 29 Dec","Tuesday","English",T,"19"],
+ ["Wed 30 Dec","Wednesday","Chemistry",T,"19"],
+ ["Thu 31 Dec","Thursday","Mathematics",T,"19"],
+ ["Sun 3 Jan","Sunday","Physics",T,"20"],
+ ["Mon 4 Jan","Monday","Arabic",T,"20"]
+];
+const SCHED=[
+{tab:"Grades 3–6",kind:"list",rows:[
+ ["Tue 29 Dec","Tuesday","Math",T,"19"],
+ ["Wed 30 Dec","Wednesday","Arabic",T,"19"],
+ ["Thu 31 Dec","Thursday","English",T,"19"],
+ ["Sun 3 Jan","Sunday","Science",T,"20"]
+],notes:{
+ format:"All exams start at 7:30 a.m. and last two hours, ending at 9:30 a.m. Grades 3–6 sit their exams online.",
+ study:STUDY,
+ online:["Grades 4–6: make sure your child logs in to Schoology before 7:30 a.m. with a stable internet connection.","Grades 4–6: online exams can be attempted only within the 7:30–9:30 a.m. window on their scheduled day."],
+ support:["Ms. Tahani Shbair — 0559627922 (Girls’ Section)","Mr. Abdul Salam Tawab — 0511243618 (Boys’ Section)","Head of Schools — 0508691530 (girls) / 0578622560 (boys)"],
+ reminders:["Students who miss an exam must provide a valid excuse, such as a sick leave note issued through Sehhaty. Absence from the final exams without a valid reason will result in ineligibility for a make-up exam."],
+ pdf:"schedule/grades-3-6.pdf"
+}},
+{tab:"Grades 7–9 SAT",kind:"matrix",cols:["Grade 7","Grade 8","Grade 9 SAT"],rows:[
+ ["Tue 29 Dec",E("Math"),E("Math"),E("Math")],
+ ["Wed 30 Dec",E("Arabic"),E("Arabic"),E("Biology")],
+ ["Thu 31 Dec",E("English"),E("English"),E("Arabic")],
+ ["Sun 3 Jan",E("Science"),E("Science"),E("Physics")],
+ ["Mon 4 Jan",null,null,E("Chemistry")],
+ ["Tue 5 Jan",null,null,E("English Lang. & Lit.","1 hr + 1 hr")]
+],notes:{
+ format:"All exams start at 7:30 a.m. and last two hours, ending at 9:30 a.m. Grades 7–9 sit their exams face to face at school.",
+ study:STUDY,
+ writingTitle:"Writing and Quran exams",
+ writing:QZ,
+ reminders:RM,
+ pdf:"schedule/grades-7-9-sat.pdf"
+}},
+{tab:"Grades 10–12 SAT",kind:"matrix",cols:["Grade 10","Grade 11","Grade 12"],rows:[
+ ["Mon 28 Dec",null,E("AP Psychology"),null],
+ ["Tue 29 Dec",E("Chemistry"),E("Chemistry"),E("Chemistry")],
+ ["Wed 30 Dec",E("English"),E("English"),E("English")],
+ ["Thu 31 Dec",E("Biology"),E("Biology").concat(E("AP Biology")),E("Biology")],
+ ["Sun 3 Jan",E("Math"),E("Math"),E("Math").concat(E("AP Calculus"))],
+ ["Mon 4 Jan",E("Arabic"),E("Arabic"),E("Arabic")],
+ ["Tue 5 Jan",E("Physics"),E("Physics"),E("Physics")]
+],notes:{
+ format:"All exams start at 7:30 a.m. and last two hours, ending at 9:30 a.m. Grades 10–12 sit their exams face to face at school.",
+ study:STUDY,
+ writingTitle:"Writing and Quran exams",
+ writing:QZ,
+ reminders:RM,
+ pdf:"schedule/grades-10-12-sat.pdf"
+}},
+{tab:"Grade 9 IGCSE",kind:"list",rows:IG_ROWS,notes:{
+ format:"All exams start at 7:30 a.m. and last two hours, ending at 9:30 a.m. Students will sit their exams face to face at school.",
+ study:STUDY,
+ writing:IGQ,
+ reminders:RM,
+ pdf:"schedule/grade-9-igcse.pdf"
+}},
+{tab:"Grade 10 IGCSE",kind:"list",rows:IG_ROWS,notes:{
+ format:"All exams start at 7:30 a.m. and last two hours, ending at 9:30 a.m. Students will sit their exams face to face at school.",
+ study:STUDY,
+ writing:IGQ,
+ reminders:RM,
+ pdf:"schedule/grade-10-igcse.pdf"
+}},
+{tab:"Grade 11AS Arts",kind:"list",rows:ARTS_ROWS,notes:{
+ format:"All exams start at 7:30 a.m. and last two hours, ending at 9:30 a.m. Students will sit their exams face to face at school.",
+ study:STUDY,
+ writing:["Arabic Writing — Tuesday, 22 December, 3rd period"],
+ reminders:RM,
+ pdf:"schedule/grade-11as-arts.pdf"
+}},
+{tab:"Grade 11AS Science",kind:"list",rows:SCI_ROWS,notes:{
+ format:"All exams start at 7:30 a.m. and last two hours, ending at 9:30 a.m. Students will sit their exams face to face at school.",
+ study:STUDY,
+ writing:["Arabic Writing — Tuesday, 22 December, 3rd period"],
+ reminders:RM,
+ pdf:"schedule/grade-11as-science.pdf"
+}},
+{tab:"Grade 12A2 Arts",kind:"list",rows:ARTS_ROWS,notes:{
+ format:"All exams start at 7:30 a.m. and last two hours, ending at 9:30 a.m. Students will sit their exams face to face at school.",
+ study:STUDY,
+ writing:["Arabic Writing — Tuesday, 22 December, 3rd period"],
+ reminders:RM,
+ pdf:"schedule/grade-12a2-arts.pdf"
+}},
+{tab:"Grade 12A2 Science",kind:"list",rows:SCI_ROWS,notes:{
+ format:"All exams start at 7:30 a.m. and last two hours, ending at 9:30 a.m. Students will sit their exams face to face at school.",
+ study:STUDY,
+ writing:["Arabic Writing — Tuesday, 22 December, 3rd period"],
+ reminders:RM,
+ pdf:"schedule/grade-12a2-science.pdf"
+}}
+];
+const tabs=document.getElementById("tabs"),schedTable=document.getElementById("table"),schedNotes=document.getElementById("schedNotes");
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const isEng=s=>s.startsWith("English");
+const wkTag=w=>w?`<span class="wk">Week ${esc(w)}</span>`:"";
+function exHtml(list){
+ const gold=list.some(([s])=>isEng(s));
+ return `<td${gold?' class="e"':""}>`+list.map(([s,d])=>`<span class="ex">${esc(s)}<small>${esc(d)}</small></span>`).join("")+`</td>`;
 }
-S.forEach((g,i)=>{const b=document.createElement("button");b.type="button";b.textContent=g[0];b.onclick=()=>sched(i);tabs.appendChild(b)});
+function renderNotes(n){
+ const box=(title,cls,inner)=>`<div class="box ${cls}"><h4>${title}</h4>${inner}</div>`;
+ const ul=a=>`<ul>${a.map(x=>`<li>${esc(x)}</li>`).join("")}</ul>`;
+ let h="";
+ const hasWriting=!!n.writing;
+ if(n.format) h+=box("Exam format",hasWriting?"":"full",`<p>${esc(n.format)}</p>${n.study?`<p class="muted"><b>Study material:</b> ${esc(n.study)}</p>`:""}`);
+ if(hasWriting) h+=box(n.writingTitle||"Writing exams","",ul(n.writing));
+ if(n.online) h+=box("Online exams",n.support?"":"full",ul(n.online));
+ if(n.support) h+=box("Technical support",n.online?"":"full",ul(n.support));
+ if(n.reminders) h+=box("Reminders","full",ul(n.reminders));
+ if(n.pdf) h+=box("Official schedule (PDF)","full",`<p class="muted">Al-Rowad International School — Semester One final exam schedule.</p><a class="pdf" href="${esc(n.pdf)}" target="_blank" rel="noopener">Open the official PDF ↓</a>`);
+ schedNotes.innerHTML=h;
+}
+function sched(i){
+ const s=SCHED[i];
+ [...tabs.children].forEach((b,j)=>b.setAttribute("aria-pressed",i===j));
+ let h;
+ if(s.kind==="matrix"){
+  h=`<table><thead><tr><th>Date</th>${s.cols.map(c=>`<th>${esc(c)}</th>`).join("")}</tr></thead><tbody>`+
+   s.rows.map(([d,...cells])=>`<tr><th>${esc(d)}</th>${cells.map(c=>c?exHtml(c):'<td class="n">–</td>').join("")}</tr>`).join("")+
+   `</tbody></table>`;
+ }else{
+  h=`<table><thead><tr><th>Date</th><th>Day</th><th>Subject</th><th>Time</th></tr></thead><tbody>`+
+   s.rows.map(([d,day,subj,time,wk])=>`<tr><th>${esc(d)}${wkTag(wk)}</th><td>${esc(day)}</td><td${isEng(subj)?' class="e"':""}>${esc(subj)}</td><td>${esc(time)}</td></tr>`).join("")+
+   `</tbody></table>`;
+ }
+ schedTable.innerHTML=h;
+ renderNotes(s.notes||{});
+}
+SCHED.forEach((g,i)=>{const b=document.createElement("button");b.type="button";b.textContent=g.tab;b.onclick=()=>sched(i);tabs.appendChild(b)});
 sched(0);
 // English final date for the grade cards below
 const ED={"4":"Thu 31 Dec","5":"Thu 31 Dec","6":"Thu 31 Dec","7":"Thu 31 Dec","8":"Thu 31 Dec","9 SAT":"Tue 5 Jan","10 SAT":"Wed 30 Dec","11 SAT":"Wed 30 Dec","12 SAT":"Wed 30 Dec"};
